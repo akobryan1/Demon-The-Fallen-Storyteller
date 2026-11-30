@@ -1,0 +1,23 @@
+# Local dependencies and generated artifacts
+**/node_modules/
+/.playwright-mcp/
+
+# Local secrets and environment configuration
+.env*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Source PDFs are intentionally not distributed
+*.pdf
+*.PDF
+
+# Separate D&D project folder
+/DnD/
+/DnD-AI-Dungeon-Master-main/
+
+# The sourcebook-derived knowledge corpus is local-only
+/knowledge/**
+!/knowledge/.gitkeep

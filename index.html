@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="A focused chat interface for a Demon: The Fallen chronicle."
+    />
+    <title>Demon: The Fallen — Storyteller</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 29 9v14l-13 7L3 23V9z' fill='none' stroke='%23c8a96e'/%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="storyteller-client.js" defer></script>
+    <script src="npc-state.js" defer></script>
+    <script src="world-state.js" defer></script>
+    <script src="combat-state.js" defer></script>
+    <script src="campaign-backup.js" defer></script>
+    <script src="campaign-memory.js" defer></script>
+    <script src="story-progression.js" defer></script>
+    <script src="character-sheet.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell" id="main">
+      <header class="topbar">
+        <a class="brand" href="#main" aria-label="Demon: The Fallen Storyteller home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none">
+              <path d="M16 2.5 27.7 9v14L16 29.5 4.3 23V9L16 2.5Z" />
+              <path d="M16 7.5 23.3 11.5v9L16 24.5l-7.3-4v-9L16 7.5Z" />
+              <path d="m12.2 20 3.8-9 3.8 9M13.7 16.7h4.6" />
+            </svg>
+          </span>
+          <span class="brand-copy">
+            <span class="brand-title">Demon: The Fallen</span>
+            <span class="brand-subtitle">AI Storyteller</span>
+          </span>
+        </a>
+
+        <div class="topbar-right">
+          <div class="chronicle-label" id="topbarContext">
+            <span class="status-mark" aria-hidden="true"></span>
+            <span class="chronicle-kicker">Setup</span>
+            <span class="label-divider" aria-hidden="true"></span>
+            <span class="chronicle-name" id="topbarName">Campaigns</span>
+          </div>
+          <button class="llm-settings-button" id="llmSettingsButton" type="button" title="LLM settings" aria-label="Open LLM settings">LLM</button>
+          <button class="topbar-action" id="characterSheetButton" type="button" hidden>Character sheet</button>
+          <button class="topbar-action" id="characterLibraryButton" type="button">Characters</button>
+          <button class="topbar-action" id="topbarAction" type="button">New campaign</button>
+        </div>
+      </header>
+
+      <main class="setup-layout" id="setupScreen">
+        <section class="setup-panel" aria-labelledby="setupTitle">
+          <div class="setup-heading-row">
+            <div>
+              <p class="eyebrow" id="setupEyebrow">Your chronicles</p>
+              <h1 class="setup-title" id="setupTitle">Choose a campaign</h1>
+              <p class="setup-description" id="setupDescription">
+                Create a chronicle or select one to continue. You can change its details at any time.
+              </p>
+            </div>
+            <button class="primary-button" id="createCampaignButton" type="button">
+              <span aria-hidden="true">+</span> New campaign
+            </button>
+          </div>
+
+          <div class="setup-steps" id="setupSteps" aria-label="Setup progress">
+            <div class="setup-step active" id="campaignProgress">
+              <span class="step-number">01</span>
+              <span>Campaign</span>
+            </div>
+            <span class="step-connector" aria-hidden="true"></span>
+            <div class="setup-step" id="characterProgress">
+              <span class="step-number">02</span>
+              <span>Character</span>
+            </div>
+          </div>
+
+          <section class="setup-view" id="campaignView" aria-label="Campaigns">
+            <div class="card-list" id="campaignList"></div>
+          </section>
+
+          <section class="setup-view" id="characterView" aria-label="Choose a character" hidden>
+            <div class="character-view-heading">
+              <button class="text-button back-button" id="backToCampaigns" type="button">
+                <span aria-hidden="true">←</span> All campaigns
+              </button>
+              <div>
+                <p class="eyebrow" id="characterViewEyebrow">Selected campaign</p>
+                <h2 class="selected-campaign-name" id="selectedCampaignName"></h2>
+              </div>
+            </div>
+            <div class="character-options-heading">
+              <div>
+                <h2 class="section-title" id="characterSectionTitle">Choose your character</h2>
+                <p class="section-copy" id="characterSectionCopy">Create or choose a character first. The Storyteller will then shape the open-world plot and opening scene around them.</p>
+              </div>
+              <div class="character-header-actions">
+                <button class="secondary-button" id="importCharacterSheetButton" type="button">Import sheet JSON</button>
+                <input id="characterSheetFileInput" type="file" accept="application/json,.json" hidden />
+                <button class="primary-button" id="createCharacterButton" type="button"><span aria-hidden="true">+</span> New character sheet</button>
+              </div>
+            </div>
+            <p class="open-world-feedback" id="characterSetupFeedback" role="status" aria-live="polite" hidden></p>
+            <div class="card-list" id="characterList"></div>
+          </section>
+
+          <p class="storage-note">Campaigns and full character sheets are saved in this browser.</p>
+        </section>
+      </main>
+
+      <main class="chat-layout" id="chatScreen" hidden>
+        <section class="conversation" aria-label="Storyteller conversation">
+          <div class="chat-toolbar">
+            <div class="chat-toolbar-left">
+              <span class="turn-indicator" id="turnIndicator" aria-live="polite">
+                <span class="turn-indicator-dot" aria-hidden="true"></span>
+                <span id="turnStatusLabel">Ready for your action</span>
+              </span>
+              <button class="toolbar-button" id="sessionsButton" type="button">Sessions</button>
+              <button class="toolbar-button chapter-end-button" id="endChapterButton" type="button" disabled>End Chapter · Award XP</button>
+              <button class="toolbar-button combat-toolbar-button" id="combatButton" type="button" aria-label="Open Storyteller-only combat tracker">Combat · inactive</button>
+            </div>
+            <div class="chat-toolbar-right">
+              <button class="toolbar-button" id="memoryButton" type="button">Scene &amp; recap</button>
+              <button class="toolbar-button" id="campaignBibleButton" type="button">Campaign Bible</button>
+              <button class="toolbar-button" id="npcButton" type="button">NPCs</button>
+              <button class="toolbar-button review-toolbar-button" id="reviewButton" type="button" hidden>Review updates <span id="reviewCount">0</span></button>
+              <details class="preview-tools" id="previewTools" hidden>
+                <summary>UI preview</summary>
+                <div class="preview-menu">
+                  <button type="button" data-preview="roll">Roll request</button>
+                  <button type="button" data-preview="clarification">Clarification</button>
+                  <button type="button" data-preview="updates">Proposals + sources</button>
+                  <button type="button" data-preview="error">Error state</button>
+                  <button type="button" data-preview="processing">Processing state</button>
+                  <small class="preview-note">Sample content only — not actual game rulings.</small>
+                </div>
+              </details>
+            </div>
+          </div>
+
+          <div class="message-feed" id="messageFeed" aria-live="polite" aria-relevant="additions">
+            <div class="welcome" id="welcome">
+              <div class="welcome-sigil" aria-hidden="true">
+                <svg viewBox="0 0 88 88" fill="none">
+                  <path d="M44 5 78 24v40L44 83 10 64V24L44 5Z" />
+                  <path d="M44 16 68 29v30L44 72 20 59V29l24-13Z" />
+                  <path d="m33 57 11-27 11 27M37.5 47h13" />
+                </svg>
+              </div>
+              <p class="eyebrow">Your chronicle begins here</p>
+              <h1>What do you do?</h1>
+              <p class="welcome-copy">
+                Describe your character’s action, speak to someone in the world,
+                or ask the Storyteller a question.
+              </p>
+              <p class="welcome-note">Your character’s choices and dice are always your own.</p>
+            </div>
+          </div>
+
+          <div class="chat-typing" id="chatTyping" hidden aria-live="polite">
+            <div class="typing-avatar" aria-hidden="true">ST</div>
+            <div class="typing-copy"><span class="typing-dots"><i></i><i></i><i></i></span><span>Storyteller is considering your action…</span></div>
+          </div>
+
+          <form class="composer" id="composer">
+            <label class="sr-only" for="messageInput">Message the Storyteller</label>
+            <div class="composer-box">
+              <textarea
+                id="messageInput"
+                name="message"
+                rows="1"
+                maxlength="4000"
+                placeholder="Describe what you do…"
+                aria-describedby="composer-hint character-count"
+              ></textarea>
+              <button class="send-button" id="sendButton" type="submit" aria-label="Send message" disabled>
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M3 10 17 3l-4 7 4 7L3 10Z" />
+                  <path d="M13 10H3" />
+                </svg>
+              </button>
+            </div>
+            <div class="composer-footer">
+              <span id="composer-hint">Enter to send <span aria-hidden="true">·</span> Shift+Enter for a new line</span>
+              <span id="character-count">0 / 4000</span>
+            </div>
+          </form>
+        </section>
+      </main>
+
+      <dialog class="app-dialog" id="campaignDialog" aria-labelledby="campaignDialogTitle">
+        <div class="dialog-form">
+          <div class="dialog-heading">
+            <div>
+              <p class="eyebrow">Open world settings</p>
+              <h2 class="dialog-title" id="campaignDialogTitle">Edit open world</h2>
+            </div>
+            <button class="dialog-close" type="button" data-close-dialog="campaignDialog" aria-label="Close">×</button>
+          </div>
+          <div class="locked-campaign-field" id="lockedCampaignNameField">
+            <span>Campaign name <span class="locked-label">Set by Storyteller</span></span>
+            <strong id="campaignNameDisplay"></strong>
+          </div>
+          <label class="form-field" id="legacyCampaignNameField" hidden>
+            <span>Campaign name</span>
+            <input id="legacyCampaignNameInput" type="text" maxlength="80" />
+          </label>
+          <label class="form-field" id="campaignSettingField">
+            <span>Setting</span>
+            <input id="campaignSettingInput" type="text" maxlength="120" />
+          </label>
+          <label class="form-field" id="campaignStartMonthField">
+            <span>Chronicle month</span>
+            <input id="campaignStartMonthInput" type="month" min="1900-01" max="2200-12" />
+          </label>
+          <label class="form-field" id="campaignToneField">
+            <span>Tone</span>
+            <select id="campaignToneInput">
+              <option value="Gothic horror">Gothic horror</option>
+              <option value="Noir">Noir</option>
+              <option value="Personal horror">Personal horror</option>
+              <option value="Political intrigue">Political intrigue</option>
+              <option value="Custom">Custom</option>
+            </select>
+          </label>
+          <div class="locked-campaign-field" id="openWorldContinuityField" hidden>
+            <span>Setting &amp; timeline <span class="locked-label">Set by Storyteller</span></span>
+            <strong>Los Angeles, City of Angels · 2027</strong>
+            <p>Devil’s Night riots: 2017 · Starting month remains open.</p>
+          </div>
+          <div class="locked-campaign-field" id="lockedCampaignPremiseField">
+            <span>Premise <span class="locked-label">Set by Storyteller</span></span>
+            <p id="campaignPremiseDisplay"></p>
+          </div>
+          <label class="form-field" id="legacyCampaignPremiseField" hidden>
+            <span>Premise</span>
+            <textarea id="legacyCampaignPremiseInput" rows="3" maxlength="500"></textarea>
+          </label>
+          <div class="rules-note"><span>Rules source</span><strong>Demon: The Fallen Core Book</strong></div>
+          <label class="form-field">
+            <span>House rules <span class="optional-label">Optional</span></span>
+            <textarea id="campaignHouseRulesInput" rows="3" maxlength="1000" placeholder="Optional chronicle-specific rulings…"></textarea>
+          </label>
+          <div class="dialog-actions">
+            <button class="secondary-button" type="button" data-close-dialog="campaignDialog">Cancel</button>
+            <button class="primary-button" type="button" id="saveCampaignButton">Save changes</button>
+          </div>
+        </div>
+      </dialog>
+
+      <dialog class="app-dialog" id="campaignTypeDialog" aria-labelledby="campaignTypeTitle">
+        <div class="dialog-form">
+          <div class="dialog-heading">
+            <div>
+              <p class="eyebrow">Begin a chronicle</p>
+              <h2 class="dialog-title" id="campaignTypeTitle">Choose a campaign path</h2>
+            </div>
+            <button class="dialog-close" type="button" data-close-dialog="campaignTypeDialog" aria-label="Close">×</button>
+          </div>
+          <button class="campaign-type-card" type="button" data-campaign-type="classic">
+            <span class="campaign-type-index">3.</span>
+            <strong>Classic Campaign</strong>
+            <span>Choose a City of Angels sourcebook framework. The Storyteller creates a flexible primary plot.</span>
+          </button>
+          <button class="campaign-type-card" type="button" data-campaign-type="open-world">
+            <span class="campaign-type-index">4.</span>
+            <strong>Open World Campaign</strong>
+            <span>Explore Los Angeles in 2027 without a preset plot or tone; NPCs, events, and your choices shape the chronicle.</span>
+          </button>
+        </div>
+      </dialog>
+
+      <dialog class="app-dialog wide-dialog" id="classicDialog" aria-labelledby="classicTitle">
+        <div class="dialog-form">
+          <div class="dialog-heading">
+            <div>
+              <p class="eyebrow">City of Angels sourcebook frameworks</p>
+              <h2 class="dialog-title" id="classicTitle">Choose a plot framework</h2>
+            </div>
+            <button class="dialog-close" type="button" data-close-dialog="classicDialog" aria-label="Close">×</button>
+          </div>
+          <p class="section-copy dialog-intro">Each sourcebook framework has its own Storyteller-assigned tone, shown on its card. The Storyteller prepares a vivid first scene for when your character enters the chronicle; outcomes stay open for play.</p>
+          <div class="rules-note"><span>Campaign timeline</span><strong>Devil’s Night: 2017 · Campaign year: 2027</strong></div>
+          <p class="field-help">This is an explicit campaign continuity overlay on the early-2000s sourcebook setting. The campaign month and Lucifer’s present whereabouts and intentions remain open.</p>
+          <label class="form-field">
+            <span>House rules <span class="optional-label">Optional</span></span>
+            <textarea id="classicHouseRulesInput" rows="2" maxlength="1000" placeholder="Optional chronicle-specific rulings…"></textarea>
+          </label>
+          <p class="open-world-feedback" id="classicFeedback" role="status" aria-live="polite" hidden></p>
+          <div class="card-list classic-campaign-list" id="classicCampaignList"></div>
+          <div class="dialog-actions">
+            <button class="secondary-button" id="backToCampaignTypes" type="button">Back</button>
+            <button class="secondary-button" type="button" data-close-dialog="classicDialog">Close</button>
+          </div>
+        </div>
+      </dialog>
+
+      <dialog class="app-dialog" id="openWorldDialog" aria-labelledby="openWorldTitle">
+        <form class="dialog-form" id="openWorldForm">
+          <div class="dialog-heading">
+            <div>
+              <p class="eyebrow">Storyteller-created chronicle</p>
+              <h2 class="dialog-title" id="openWorldTitle">Shape an open world</h2>
+            </div>
+            <button class="dialog-close" type="button" data-close-dialog="openWorldDialog" aria-label="Close">×</button>
+          </div>
+          <div class="generated-campaign-preview">
+            <span>Campaign name &amp; premise</span>
+            <strong>Created by the Storyteller</strong>
+              <p>Los Angeles, 2027, after the 2017 Devil’s Night riots. Once you select a completed character sheet, the Storyteller will prepare a flexible plot and opening scene, with an optional hook inspired by the character’s backstory.</p>
+          </div>
+          <div class="rules-note"><span>Rules source</span><strong>Demon: The Fallen Core Book</strong></div>
+          <p class="field-help">Plot and scene generation waits until you finish and select a character sheet. Any backstory-inspired hook is optional, and the exact starting month is left open. The City of Angels sourcebook is the setting reference; its early-2000s mortal details remain source-era material.</p>
+          <label class="form-field">
+            <span>House rules <span class="optional-label">Optional</span></span>
+            <textarea id="openWorldHouseRulesInput" rows="2" maxlength="1000" placeholder="Optional chronicle-specific rulings…"></textarea>
+          </label>
+          <p class="open-world-feedback" id="openWorldFeedback" role="status" aria-live="polite" hidden></p>
+          <div class="dialog-actions">
+            <button class="secondary-button" type="button" data-close-dialog="openWorldDialog">Cancel</button>
+            <button class="primary-button" id="beginOpenWorldButton" type="submit">Create chronicle</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog class="app-dialog llm-dialog" id="llmSettingsDialog" aria-labelledby="llmSettingsTitle">
+        <div class="dialog-form">
+          <div class="dialog-heading">
+            <div>
+              <p class="eyebrow">Local provider setup</p>
+              <h2 class="dialog-title" id="llmSettingsTitle">Provider &amp; model</h2>
+            </div>
+            <button class="dialog-close" type="button" data-close-dialog="llmSettingsDialog" aria-label="Close">×</button>
+          </div>
+
+          <div class="llm-status" id="llmKeyStatus" role="status" aria-live="polite">
+            <span class="llm-status-dot" aria-hidden="true"></span>
+            <span id="llmKeyStatusText">Checking local backend…</span>
+          </div>
+          <p class="local-retrieval-status" id="retrievalStatusText" role="status" aria-live="polite"></p>
+
+          <label class="form-field" for="llmProviderSelect">
+            <span>Connection type</span>
+            <select id="llmProviderSelect">
+              <option value="openrouter">OpenRouter</option>
+              <option value="azure-foundry">Azure AI Foundry</option>
+              <option value="openai-compatible">OpenAI-compatible API</option>
+            </select>
+            <small class="field-help">Azure AI Foundry: enter the Foundry endpoint, API key value, and model/deployment name below; the preset uses the <code>api-key</code> header. OpenAI-compatible covers other providers with that chat API; native-only APIs need a dedicated adapter.</small>
+          </label>
+
+          <div class="form-field custom-provider-fields" id="customProviderFields" hidden>
+            <div class="azure-resource-fields" id="azureResourceFields" hidden>
+              <label for="azureResourceName">Azure resource name</label>
+              <input id="azureResourceName" type="text" maxlength="63" autocomplete="off" spellcheck="false" placeholder="e.g. my-foundry-resource" />
+              <label for="azureEndpointType">Azure endpoint type</label>
+              <select id="azureEndpointType">
+                <option value="foundry">Azure AI Foundry</option>
+                <option value="azure-openai">Azure OpenAI</option>
+              </select>
+              <small class="field-help">OpenCode can derive the endpoint from this resource name. Use the exact resource name shown in Azure.</small>
+              <small class="field-help azure-endpoint-preview" id="azureEndpointPreview"></small>
+            </div>
+            <label id="customProviderBaseUrlLabel" for="customProviderBaseUrl">API base URL</label>
+            <input id="customProviderBaseUrl" type="url" maxlength="300" autocomplete="url" placeholder="https://api.example.com/v1" />
+            <small class="field-help" id="customProviderBaseUrlHelp">Use the provider’s OpenAI-compatible base URL. HTTPS is required except for loopback local services.</small>
+            <details class="provider-advanced">
+              <summary>Advanced endpoint and authentication</summary>
+              <div class="provider-advanced-fields">
+                <label for="customChatPath">Chat completions path</label>
+                <input id="customChatPath" type="text" maxlength="400" value="chat/completions" placeholder="chat/completions" />
+                <small class="field-help">Relative to the base URL. Use <code>{model}</code> in the path for deployment-based endpoints.</small>
+                <label for="customModelsPath">Model catalog path <span class="optional-label">Optional</span></label>
+                <input id="customModelsPath" type="text" maxlength="300" value="models" placeholder="models" />
+                <small class="field-help">Leave blank if the provider does not offer a compatible model-list endpoint.</small>
+                <div class="provider-auth-row">
+                  <label for="customAuthHeader">API-key header</label>
+                  <input id="customAuthHeader" type="text" maxlength="80" value="Authorization" placeholder="Authorization" />
+                  <label for="customAuthPrefix">Key prefix</label>
+                  <input id="customAuthPrefix" type="text" maxlength="30" value="Bearer" placeholder="Leave blank for no prefix" />
+                </div>
+                <small class="field-help">Examples: Authorization + Bearer, or api-key with no prefix.</small>
+              </div>
+            </details>
+          </div>
+
+          <label class="form-field" for="openRouterApiKey">
+            <span>Provider API key</span>
+            <div class="secret-input-row">
+              <input id="openRouterApiKey" name="apiKey" type="password" autocomplete="new-password" spellcheck="false" placeholder="Paste your provider key" />
+              <button class="secondary-button reveal-key-button" id="revealApiKeyButton" type="button" aria-pressed="false">Show</button>
+            </div>
+            <small class="field-help">Sent only to this local backend. The key field is cleared after saving and the key is never returned to the browser.</small>
+          </label>
+
+          <label class="remember-key-option" for="rememberApiKey">
+            <input id="rememberApiKey" type="checkbox" />
+            <span><strong>Remember API key on this device</strong><small>Provider settings are stored in your local user profile. The key is written to a local settings file and is not encrypted by the app; anyone with access to your user account may be able to read it.</small></span>
+          </label>
+
+          <div class="form-field">
+            <span>Choose a model</span>
+            <div class="model-picker-row">
+              <select id="openRouterModelSelect" aria-label="Provider models">
+                <option value="">Load models to choose one</option>
+              </select>
+              <button class="secondary-button load-models-button" id="loadModelsButton" type="button">Load models</button>
+            </div>
+            <label class="custom-model-label" for="customModelId">Or enter a model / deployment ID</label>
+            <input id="customModelId" type="text" maxlength="180" autocomplete="off" spellcheck="false" placeholder="e.g. provider/model-name or Azure deployment name" />
+            <small class="field-help" id="modelSelectionHelp">The model must support JSON structured output. The model list is filtered where the provider reports that capability; custom IDs are checked when used.</small>
+          </div>
+
+          <p class="provider-disclosure" id="providerDisclosure">Turns, recent conversation, and relevant campaign/character context are sent to OpenRouter. Requests exclude providers that OpenRouter lists as collecting user data; a model may be unavailable if no compatible route meets this setting.</p>
+          <p class="llm-settings-feedback" id="llmSettingsFeedback" role="status" aria-live="polite" hidden></p>
+
+          <div class="dialog-actions llm-dialog-actions">
+            <button class="danger-button clear-key-button" id="clearApiKeyButton" type="button">Clear key</button>
+            <span class="dialog-actions-spacer"></span>
+            <button class="secondary-button" type="button" data-close-dialog="llmSettingsDialog">Close</button>
+            <button class="primary-button" id="saveLlmSettingsButton" type="button">Save settings</button>
+          </div>
+        </div>
+      </dialog>
+
+      <dialog class="app-dialog sheet-dialog" id="characterDialog" aria-labelledby="characterDialogTitle">
+        <form class="dialog-form" id="characterForm">
+          <div class="dialog-heading">
+            <div>
+              <p class="eyebrow">Demon: The Fallen · Character sheet</p>
+              <h2 class="dialog-title" id="characterDialogTitle">New character sheet</h2>
+            </div>
+            <button class="dialog-close" type="button" data-close-dialog="characterDialog" aria-label="Close">×</button>
+          </div>
+          <p class="field-help sheet-privacy-note">Only Fallen and Host backstories, names, Host age and appearance, Visage, Apocalyptic Form descriptions and ability names, and current Merit/Flaw names are shared with the Storyteller. Other sheet details stay in this browser.</p>
+          <div class="character-sheet-fields" id="characterSheetFields"></div>
+          <div class="dialog-actions">
+            <button class="secondary-button" type="button" data-close-dialog="characterDialog">Cancel</button>
+            <button class="primary-button" type="submit" id="saveCharacterButton">Save character sheet</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog class="app-dialog confirm-dialog" id="confirmDialog" aria-labelledby="confirmTitle">
+        <div class="dialog-form">
+          <div class="dialog-heading">
+            <div>
+              <p class="eyebrow">Confirm removal</p>
+              <h2 class="dialog-title" id="confirmTitle">Delete this item?</h2>
+            </div>
+            <button class="dialog-close" type="button" data-close-dialog="confirmDialog" aria-label="Close">×</button>
+          </div>
+          <p class="confirm-copy" id="confirmCopy"></p>
+          <div class="dialog-actions">
+            <button class="secondary-button" type="button" data-close-dialog="confirmDialog">Cancel</button>
+            <button class="danger-button" type="button" id="confirmDeleteButton">Delete</button>
+          </div>
+        </div>
+      </dialog>
+
+      <dialog class="app-dialog wide-dialog" id="sessionsDialog" aria-labelledby="sessionsTitle">
+        <div class="dialog-form">
+          <div class="dialog-heading">
+            <div>
+              <p class="eyebrow">Chronicle history</p>
+              <h2 class="dialog-title" id="sessionsTitle">Sessions</h2>
+            </div>
+            <button class="dialog-close" type="button" data-close-dialog="sessionsDialog" aria-label="Close">×</button>
+          </div>
+          <p class="section-copy dialog-intro">Resume a saved conversation or begin a new session. Transcripts and scene notes stay with the campaign in this browser.</p>
+          <div class="session-list" id="sessionList"></div>
+          <div class="dialog-actions">
+            <button class="secondary-button" type="button" data-close-dialog="sessionsDialog">Close</button>
+            <button class="primary-button" id="newSessionButton" type="button">New session</button>
+          </div>
+        </div>
+      </dialog>
+
+      <dialog class="app-dialog" id="memoryDialog" aria-labelledby="memoryTitle">
+        <form class="dialog-form" id="memoryForm">
+          <div class="dialog-heading">
+            <div>
+              <p class="eyebrow">Campaign memory</p>
+              <h2 class="dialog-title" id="memoryTitle">Scene &amp; recap</h2>
+            </div>
+            <button class="dialog-close" type="button" data-close-dialog="memoryDialog" aria-label="Close">×</button>
+          </div>
+          <label class="form-field">
+            <span>Current scene</span>
+            <textarea id="sceneStateInput" rows="4" maxlength="3000" placeholder="Location, time, active characters, immediate circumstances…"></textarea>
+          </label>
+          <label class="form-field">
+            <span>Current scene recap</span>
+            <textarea id="sceneSummaryInput" rows="3" maxlength="2400" placeholder="What has happened in this scene so far…" readonly></textarea>
+          </label>
+          <label class="form-field">
+            <span>Chapter / session recap</span>
+            <textarea id="sessionSummaryInput" rows="5" maxlength="3000" placeholder="Important events, discoveries, consequences, and open threads…"></textarea>
+          </label>
+          <label class="memory-auto-summary">
+            <input id="autoSummaryInput" type="checkbox" checked />
+            <span>Let the Storyteller update the chapter recap automatically</span>
+          </label>
+          <p class="field-help">Recaps save automatically. Manual edits are protected unless automatic updates are enabled again. Archive a scene when it ends; its record remains searchable without being added to every prompt.</p>
+          <section class="archived-scenes" aria-labelledby="archivedScenesTitle">
+            <h3 id="archivedScenesTitle">Archived scenes</h3>
+            <div id="sceneMemoryList"></div>
+          </section>
+          <div class="dialog-actions">
+            <button class="secondary-button" type="button" data-close-dialog="memoryDialog">Cancel</button>
+            <button class="secondary-button" id="archiveSceneButton" type="button">Archive current scene</button>
+            <button class="primary-button" type="submit">Save notes</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog class="app-dialog wide-dialog" id="campaignBibleDialog" aria-labelledby="campaignBibleTitle">
+        <form class="dialog-form" id="campaignBibleForm">
+          <div class="dialog-heading">
+            <div>
+              <p class="eyebrow">Campaign memory · durable</p>
+              <h2 class="dialog-title" id="campaignBibleTitle">Campaign Bible</h2>
+            </div>
+            <button class="dialog-close" type="button" data-close-dialog="campaignBibleDialog" aria-label="Close">×</button>
+          </div>
+          <label class="form-field">
+            <span>Chronicle summary</span>
+            <textarea id="campaignBibleSummaryInput" rows="4" maxlength="2500" placeholder="The durable premise and major developments of this chronicle…"></textarea>
+          </label>
+          <label class="form-field">
+            <span>Active Story / arc</span>
+            <textarea id="campaignBibleStoryInput" rows="3" maxlength="2000" placeholder="The current arc’s conflict, stakes, key cast, and progress…"></textarea>
+          </label>
+          <section class="story-tracking-panel" aria-label="Story tracking status">
+            <strong id="campaignStoryStatus">No active story is currently tracked.</strong>
+            <ul id="campaignStoryHistory"><li>No stories concluded yet.</li></ul>
+          </section>
+          <label class="form-field">
+            <span>Established facts <span class="optional-label">One fact per line</span></span>
+            <textarea id="campaignBibleFactsInput" rows="6" maxlength="12000" placeholder="Facts that remain true across sessions…"></textarea>
+          </label>
+          <label class="form-field">
+            <span>Persistent open threads <span class="optional-label">One thread per line</span></span>
+            <textarea id="campaignBibleThreadsInput" rows="4" maxlength="8000" placeholder="Long-running questions or unresolved chronicle threads…"></textarea>
+          </label>
+          <label class="form-field">
+            <span>World, faction &amp; location notes</span>
+            <textarea id="campaignBibleWorldNotesInput" rows="4" maxlength="6000" placeholder="Durable campaign-specific setting details…"></textarea>
+          </label>
+          <small class="field-help">The Storyteller privately tracks up to six active NPC, faction, or pressure threads. Source profiles alone do not create local encounters; supernatural appearances need a plausible in-fiction cause.</small>
+          <div class="campaign-backup-actions">
+            <button class="secondary-button" id="exportCampaignButton" type="button">Download campaign backup</button>
+            <button class="secondary-button" id="importCampaignButton" type="button">Import backup as a new campaign</button>
+            <input id="campaignBackupFile" type="file" accept="application/json,.json" hidden />
+          </div>
+          <small class="field-help">Backups contain transcripts and private Storyteller NPC notes; keep the JSON file secure. API keys are never included.</small>
+          <p class="campaign-backup-feedback" id="campaignBackupFeedback" role="status" aria-live="polite" hidden></p>
+          <details class="event-log-details">
+            <summary>Append-only chronicle event log</summary>
+            <p class="field-help">This history records actions, roll results, session notes, accepted memory updates, and rollbacks. Entries are not edited when current state changes.</p>
+            <div class="campaign-event-list" id="campaignEventList"></div>
+          </details>
+          <div class="dialog-actions">
+            <button class="secondary-button" type="button" data-close-dialog="campaignBibleDialog">Cancel</button>
+            <button class="primary-button" type="submit">Save Campaign Bible</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog class="app-dialog wide-dialog" id="sourceDialog" aria-labelledby="sourceTitle">
+        <div class="dialog-form">
+          <div class="dialog-heading">
+            <div>
+              <p class="eyebrow">Reference material</p>
+              <h2 class="dialog-title" id="sourceTitle">Storyteller sources</h2>
+            </div>
+            <button class="dialog-close" type="button" data-close-dialog="sourceDialog" aria-label="Close">×</button>
+          </div>
+          <div class="source-list" id="sourceList"></div>
+          <div class="dialog-actions">
+            <button class="secondary-button" type="button" data-close-dialog="sourceDialog">Close</button>
+          </div>
+        </div>
+      </dialog>
+
+      <dialog class="app-dialog wide-dialog" id="reviewDialog" aria-labelledby="reviewTitle">
+        <div class="dialog-form">
+          <div class="dialog-heading">
+            <div>
+              <p class="eyebrow">Player review</p>
+              <h2 class="dialog-title" id="reviewTitle">Proposed updates</h2>
+            </div>
+            <button class="dialog-close" type="button" data-close-dialog="reviewDialog" aria-label="Close">×</button>
+          </div>
+          <p class="section-copy dialog-intro">The Storyteller can suggest changes, but nothing is added to campaign memory unless you accept it.</p>
+          <div class="proposal-list" id="proposalList"></div>
+          <div class="dialog-actions">
+            <button class="secondary-button" type="button" data-close-dialog="reviewDialog">Decide later</button>
+            <button class="primary-button" id="saveReviewButton" type="button" disabled>Save decisions</button>
+          </div>
+        </div>
+      </dialog>
+
+      <dialog class="app-dialog wide-dialog" id="npcDialog" aria-labelledby="npcTitle">
+        <div class="dialog-form">
+          <div class="dialog-heading">
+            <div>
+              <p class="eyebrow">Campaign-specific NPC state</p>
+              <h2 class="dialog-title" id="npcTitle">NPCs</h2>
+            </div>
+            <button class="dialog-close" type="button" data-close-dialog="npcDialog" aria-label="Close">×</button>
+          </div>
+          <p class="section-copy dialog-intro">Source-book profiles remain unchanged. Accepted developments are stored as campaign overlays; NPC-only knowledge stays hidden from player-facing narration.</p>
+          <div class="npc-list" id="npcList"></div>
+          <div class="dialog-actions">
+            <button class="secondary-button" type="button" data-close-dialog="npcDialog">Close</button>
+          </div>
+        </div>
+      </dialog>
+
+      <dialog class="app-dialog wide-dialog" id="combatDialog" aria-labelledby="combatTitle">
+        <div class="dialog-form">
+          <div class="dialog-heading">
+            <div>
+              <p class="eyebrow">Storyteller-only · private mechanics</p>
+              <h2 class="dialog-title" id="combatTitle">Combat tracker</h2>
+            </div>
+            <button class="dialog-close" type="button" data-close-dialog="combatDialog" aria-label="Close">×</button>
+          </div>
+          <p class="section-copy dialog-intro" id="combatSummary">Combat mode starts automatically when the Storyteller determines turn-by-turn hostilities have begun. NPC mechanics shown here are not repeated in the conversation.</p>
+          <div class="combat-participant-list" id="combatParticipantList"></div>
+          <div class="dialog-actions">
+            <button class="secondary-button" type="button" data-close-dialog="combatDialog">Close</button>
+          </div>
+        </div>
+      </dialog>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "demon-the-fallen-storyteller",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local Demon: The Fallen AI Storyteller UI and OpenRouter broker",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "index-knowledge": "node scripts/index-knowledge-embeddings.js",
+    "test": "node scripts/run-tests.js"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.3.2"
+  }
+}
